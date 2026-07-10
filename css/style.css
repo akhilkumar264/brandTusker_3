@@ -183,6 +183,13 @@ p  { margin: 0 0 1rem; }
     box-shadow: var(--shadow);
     padding: 1rem 1.2rem 1.6rem;
     display: none; flex-direction: column; gap: .4rem;
+    /* Cap to the visible viewport and scroll — otherwise an expanded Services
+       accordion pushes the CTAs (and its own last items) off-screen. */
+    max-height: calc(100vh - 76px);
+    max-height: calc(100dvh - 76px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
   }
   .nav-menu.open { display: flex; animation: slideDown .4s var(--ease); }
   @keyframes slideDown { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
@@ -206,9 +213,9 @@ p  { margin: 0 0 1rem; }
 
 .mega {
   position: absolute; top: calc(100% + 14px); left: 50%;
-  transform: translateX(-50%) translateY(10px) scale(.97);
-  width: min(760px, calc(100vw - 28px));
-  max-width: 96vw;
+  transform: translateX(var(--mega-shift, -50%)) translateY(10px) scale(.97);
+  width: min(760px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
   background:
     radial-gradient(120% 140% at 0% 0%, rgba(92,124,255,.16), transparent 42%),
     radial-gradient(120% 140% at 100% 0%, rgba(255,176,32,.16), transparent 44%),
@@ -238,7 +245,7 @@ p  { margin: 0 0 1rem; }
 .mega::before { content: ""; position: absolute; top: -16px; left: 0; right: 0; height: 16px; }
 .has-mega:hover > .mega, .has-mega:focus-within > .mega, .has-mega.open > .mega {
   opacity: 1; visibility: visible; pointer-events: auto;
-  transform: translateX(-50%) translateY(0) scale(1);
+  transform: translateX(var(--mega-shift, -50%)) translateY(0) scale(1);
 }
 .mega-head {
   display: flex; align-items: center; justify-content: space-between;
@@ -409,7 +416,7 @@ p  { margin: 0 0 1rem; }
     transition: max-height .35s var(--ease);
   }
   .mega::before, .mega::after { display: none; }
-  .has-mega.open > .mega { max-height: 900px; }
+  .has-mega.open > .mega { max-height: 900px; transform: none; }
   .mega-grid { grid-template-columns: 1fr; perspective: 900px; gap: .5rem; }
   .mega-head { padding: .5rem .6rem .3rem; }
   /* keep the glassy cards inside the drawer */
@@ -433,6 +440,9 @@ p  { margin: 0 0 1rem; }
   66% { transform: translate(-4%, -4%) scale(.95); }
 }
 #hero3d, #heroFx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; display: block; }
+
+/* Three.js ambient canvas inside sub-page heroes — sits behind the copy */
+.page-hero .hero3d-bg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; display: block; }
 .hero-grid { position: relative; z-index: 2; display: grid; grid-template-columns: 1.05fr .95fr; gap: 3rem; align-items: center; padding: clamp(3rem,7vw,5.5rem) 0 clamp(3.5rem,7vw,6rem); }
 .hero h1 { margin-bottom: .35em; }
 .hero h1 .hl {
@@ -572,6 +582,137 @@ a.card .body { display: flex; flex-direction: column; flex: 1; }
 .card .quote-link svg { transition: transform .28s var(--ease); }
 a.card:hover .quote-link { gap: .65rem; }
 a.card:hover .quote-link svg { transform: translateX(4px); }
+
+/* ---- 3D pointer-tilt on the Products & Services cards ---- */
+#products .grid { perspective: 1400px; }
+#products .card {
+  transition: transform .2s var(--ease), box-shadow .4s var(--ease), border-color .4s var(--ease);
+  will-change: transform;
+}
+/* Lean toward the pointer (vars set in main.js), lift and lightly scale. */
+#products .card:hover {
+  transform: translateY(-8px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.02);
+}
+/* Soft light glare that follows the cursor across the card face. */
+#products .card::after {
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,.4), transparent 42%);
+  opacity: 0; transition: opacity .35s var(--ease); mix-blend-mode: soft-light;
+}
+#products .card:hover::after { opacity: 1; }
+[data-theme="dark"] #products .card::after {
+  background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 50%), rgba(180,200,255,.22), transparent 45%);
+}
+@media (prefers-reduced-motion: reduce) {
+  #products .card:hover { transform: translateY(-8px); }
+  #products .card::after { display: none; }
+}
+
+/* ---- WebGL 3D product grid (js/products-3d.js) ---- */
+/* Full-viewport transparent overlay the slabs render into; clicks pass through
+   to the cards underneath, and it sits below the header/dropdown/WhatsApp FAB. */
+.products-3d-canvas {
+  position: fixed; inset: 0; width: 100vw; height: 100vh;
+  pointer-events: none; z-index: 3;
+}
+/* When the 3D layer is live, the flat thumb image and CSS tilt/glare step aside
+   (the WebGL slab replaces the thumbnail; the box stays as the click target). */
+#products.bt-3d-cards .card .thumb { background: var(--white); }
+#products.bt-3d-cards .card .thumb img { opacity: 0; }
+#products.bt-3d-cards .card:hover { transform: none; }
+#products.bt-3d-cards .card::after { display: none; }
+
+/* ---- Scroll-driven 3D conveyor (js/scroll-3d.js) ---- */
+html.bt-scroll3d .s3d {
+  transform: perspective(1200px)
+             rotateX(calc(var(--s3p, 0) * 8deg))
+             translateZ(calc(var(--s3a, 0) * -90px));
+  opacity: calc(1 - var(--s3a, 0) * 0.3);
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+}
+@media (max-width: 760px) {
+  html.bt-scroll3d .s3d {
+    transform: perspective(900px)
+               rotateX(calc(var(--s3p, 0) * 5deg))
+               translateZ(calc(var(--s3a, 0) * -50px));
+  }
+}
+
+/* ---- Site-wide museum gallery-hall backdrop (js/museum-3d.js) ---- */
+.museum-canvas {
+  position: fixed; inset: 0; width: 100vw; height: 100vh;
+  z-index: -2; pointer-events: none; display: block;
+}
+/* Theme-toned veil between the 3D hall and the content so text stays readable. */
+.museum-scrim {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--paper); opacity: .6;
+}
+/* Reveal the hall: the page base and neutral section fills go transparent so
+   the backdrop shows behind the content, which still rests on opaque cards. */
+html.bt-museum, .bt-museum body { background: transparent !important; }
+.bt-museum [style*="paper-2"] { background: transparent !important; }
+
+/* ---- Scroll-driven 3D experience page (experience.html + js/experience-3d.js) ---- */
+.scrolly { position: relative; background: #05060d; }
+.exp-canvas {
+  position: fixed; inset: 0; width: 100vw; height: 100vh;
+  z-index: 0; display: block; pointer-events: none;
+}
+/* readability veil so chapter text sits cleanly over the particle field */
+.exp-vignette {
+  position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(125% 95% at 50% 50%, transparent 52%, rgba(5,6,13,.6) 100%),
+    linear-gradient(90deg, rgba(5,6,13,.42), transparent 28%, transparent 72%, rgba(5,6,13,.42));
+}
+/* thin scroll-progress rail down the side */
+.exp-progress {
+  position: fixed; top: 0; right: 0; width: 3px; height: 100vh; z-index: 4;
+  background: rgba(255,255,255,.08); pointer-events: none;
+}
+.exp-progress-bar {
+  display: block; width: 100%; height: 0;
+  background: linear-gradient(180deg, #ff7a2f, var(--gold));
+  box-shadow: 0 0 14px rgba(255,122,47,.75);
+}
+.exp-chapter {
+  position: relative; z-index: 2; min-height: 100vh;
+  display: grid; align-content: center;
+  padding: 6rem clamp(1.5rem, 8vw, 9rem);
+}
+.exp-chapter.right { justify-items: end; text-align: right; }
+.exp-chapter.center { justify-items: center; text-align: center; }
+.exp-chapter .inner {
+  max-width: 34rem; color: #fff;
+  opacity: .12; transform: translateY(34px) scale(.98);
+  transition: opacity .7s var(--ease), transform .7s var(--ease);
+  will-change: opacity, transform;
+}
+.exp-chapter.active .inner { opacity: 1; transform: none; }
+.exp-chapter .eyebrow {
+  color: #ffd9a8; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.18);
+}
+.exp-chapter h2 {
+  font-family: var(--ff-head); font-weight: 800; letter-spacing: -.03em; line-height: 1.04;
+  font-size: clamp(2.1rem, 6vw, 4.4rem); margin: .7rem 0 0;
+  text-shadow: 0 12px 46px rgba(0,0,0,.7);
+}
+.exp-chapter p {
+  color: rgba(224,231,255,.82); font-size: clamp(1rem, 1.7vw, 1.25rem);
+  line-height: 1.7; margin: 1.1rem 0 0;
+}
+.exp-chapter .exp-hint {
+  display: inline-block; margin-top: 1.6rem; font-family: var(--ff-head); font-weight: 600;
+  font-size: .9rem; color: rgba(224,231,255,.7); letter-spacing: .04em;
+  animation: expHintBob 1.8s ease-in-out infinite;
+}
+@keyframes expHintBob { 0%,100% { transform: translateY(0); opacity: .7; } 50% { transform: translateY(6px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .exp-chapter .inner { opacity: 1; transform: none; }
+  .exp-chapter .exp-hint { animation: none; }
+}
 
 .icon-card { display: flex; flex-direction: column; gap: .3rem; padding: 1.5rem 1.3rem; text-align: left; }
 .icon-card .ic {
@@ -786,8 +927,8 @@ a.card:hover .quote-link svg { transform: translateX(4px); }
 @keyframes ring { 0% { transform: scale(1); opacity: .6; } 100% { transform: scale(1.7); opacity: 0; } }
 .wa-float:hover { transform: scale(1.12) rotate(6deg); }
 
-/* ---------- Reveal on scroll ---------- */
-.reveal { opacity: 0; transform: translateY(30px); transition: opacity .8s var(--ease), transform .8s var(--ease); }
+/* ---------- Reveal on scroll (3D rise-in: elements tip up out of depth) ---------- */
+.reveal { opacity: 0; transform: perspective(1000px) translateY(30px) rotateX(6deg); transition: opacity .8s var(--ease), transform .8s var(--ease); }
 .reveal.in { opacity: 1; transform: none; }
 .reveal.d1 { transition-delay: .08s; } .reveal.d2 { transition-delay: .16s; } .reveal.d3 { transition-delay: .24s; }
 /* auto-stagger for grid children */
@@ -967,3 +1108,234 @@ a.card:hover .quote-link svg { transform: translateX(4px); }
 }
 
 @media (prefers-reduced-motion: reduce) { .cube { animation: none !important; } }
+
+/* =========================================================
+   3D DESIGN LANGUAGE — shared depth system (js/depth-3d.js)
+   One cohesive vocabulary across every page: layered scroll
+   parallax (--pp), pointer-follow tilt (--rx/--ry), cursor
+   glare (--mx/--my) and rise-from-depth entrances.
+   Scoped under html.bt-depth (added by JS) so no-JS renders flat.
+   ========================================================= */
+
+/* ---- Section headers: layered parallax + softly extruded headline ---- */
+.bt-depth .sec-head { transform-style: preserve-3d; }
+.bt-depth .sec-head .eyebrow { transform: translateY(calc(var(--pp, 0) * -10px)); }
+.bt-depth .sec-head h2 {
+  transform: translateY(calc(var(--pp, 0) * -5px));
+  text-shadow: 0 1px 0 rgba(22,19,15,.05), 0 2px 0 rgba(22,19,15,.03), 0 16px 30px rgba(22,19,15,.12);
+}
+.bt-depth .sec-head .lead { transform: translateY(calc(var(--pp, 0) * -2px)); }
+[data-theme="dark"].bt-depth .sec-head h2 { text-shadow: 0 2px 0 rgba(0,0,0,.55), 0 18px 38px rgba(59,91,219,.28); }
+
+/* ---- Eyebrow chips read as raised pills (soft top-light bevel) ---- */
+.bt-depth .eyebrow { box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255,255,255,.75), inset 0 -1px 0 rgba(22,19,15,.06); }
+[data-theme="dark"].bt-depth .eyebrow { box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 8px 18px -10px rgba(0,0,0,.6); }
+
+/* ---- Buttons: bevelled press depth (outer glow stays per-variant) ---- */
+.bt-depth .btn::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -2px 0 rgba(0,0,0,.18);
+}
+.bt-depth .btn.ghost::after { box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+.bt-depth .btn:active { transform: translateY(0) scale(.97); filter: brightness(.96); }
+
+/* ---- Trust bar: recessed shelf the logo marquee slides through ---- */
+.bt-depth .trust { box-shadow: inset 0 14px 24px -20px rgba(22,19,15,.4), inset 0 -14px 24px -20px rgba(22,19,15,.35); }
+[data-theme="dark"].bt-depth .trust { box-shadow: inset 0 16px 26px -20px rgba(0,0,0,.85), inset 0 -16px 26px -20px rgba(0,0,0,.7); }
+.bt-depth .trust .logos b, .bt-depth .trust .logos img { transition: transform .35s var(--ease), color .3s, filter .3s; }
+.bt-depth .trust .logos b:hover, .bt-depth .trust .logos img:hover { transform: translateY(-4px) scale(1.1); }
+
+/* ---- Why-us icon cards: chip + copy pop toward the viewer in layers.
+   (main.js already tilts .card with an inline perspective transform and
+   preserve-3d; overflow must be visible for children to leave the plane.) */
+.bt-depth .icon-card { overflow: visible; }
+.bt-depth .icon-card .ic, .bt-depth .icon-card h3, .bt-depth .icon-card p { transition: transform .45s var(--ease), box-shadow .45s var(--ease); }
+.bt-depth .icon-card:hover .ic { transform: translateZ(32px) rotate(-8deg) scale(1.1); box-shadow: 0 20px 32px -12px rgba(0,0,0,.45); }
+.bt-depth .icon-card:hover h3 { transform: translateZ(18px); }
+.bt-depth .icon-card:hover p { transform: translateZ(10px); }
+
+/* ---- Cursor glare: a soft light sweep that follows the pointer.
+   Applied by depth-3d.js to cards / tiles / the quote form — never to
+   the #products WebGL grid, which has its own system. ---- */
+.bt-glare { position: relative; }
+.bt-glare::after {
+  content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(460px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,.32), transparent 46%);
+  opacity: 0; transition: opacity .35s var(--ease); mix-blend-mode: soft-light;
+}
+.bt-glare:hover::after { opacity: 1; }
+[data-theme="dark"] .bt-glare::after { background: radial-gradient(460px circle at var(--mx, 50%) var(--my, 50%), rgba(180,200,255,.22), transparent 48%); }
+
+/* ---- Gallery tiles & filters ---- */
+.bt-depth .tile:hover { box-shadow: var(--shadow-lg), 0 34px 44px -26px rgba(59,91,219,.45); }
+.bt-depth .filter:active { transform: translateY(0) scale(.95); }
+
+/* ---- Testimonials: cards lean toward the cursor (vars from depth-3d.js) ---- */
+.bt-depth .quote { will-change: transform; }
+.bt-depth .quote:hover {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-8px);
+  box-shadow: var(--shadow), 0 30px 44px -28px rgba(59,91,219,.4);
+}
+.bt-depth .quote .av { transition: transform .4s var(--ease); }
+.bt-depth .quote:hover .av { transform: scale(1.12) rotate(-6deg); }
+
+/* ---- Process steps: a leaning rail with a popping number chip ---- */
+.bt-depth .steps { perspective: 1000px; }
+.bt-depth .step { transform-style: preserve-3d; }
+.bt-depth .step:hover { transform: translateX(8px) rotateY(var(--ry, 1.5deg)) rotateX(var(--rx, 0deg)); }
+.bt-depth .step .num { transition: transform .4s var(--ease), box-shadow .4s var(--ease); }
+.bt-depth .step:hover .num { transform: translateZ(22px) rotate(-6deg); box-shadow: 0 14px 22px -10px rgba(22,19,15,.35); }
+
+/* ---- CTA band: gentle pointer tilt + travelling spotlight + parallax dots ---- */
+.bt-depth .cta-band {
+  transform: perspective(1400px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .35s var(--ease), box-shadow .35s var(--ease);
+  background:
+    radial-gradient(560px circle at var(--mx, 72%) var(--my, 24%), rgba(92,124,255,.32), transparent 58%),
+    linear-gradient(120deg, #16130f, #3a2c1c);
+  will-change: transform;
+}
+[data-theme="dark"].bt-depth .cta-band {
+  background:
+    radial-gradient(560px circle at var(--mx, 72%) var(--my, 24%), rgba(92,124,255,.3), transparent 58%),
+    linear-gradient(120deg, #14111c, #241a20);
+}
+.bt-depth .cta-band::after { inset: -48px 0; transform: translateY(calc(var(--pp, 0) * 26px)); }
+
+/* ---- Sub-page hero: the visual rests on a 3D easel and straightens on
+   hover; the copy column rises out of depth in staggered layers ---- */
+.bt-depth .page-hero .container { perspective: 1400px; }
+.bt-depth .page-hero .hero-visual.reveal.in {
+  transform: perspective(1200px) rotateY(-7deg) rotateX(2.5deg);
+  transition: opacity .8s var(--ease), transform .6s var(--ease);
+}
+.bt-depth .page-hero .hero-visual.reveal.in:hover { transform: perspective(1200px) rotateY(0deg) rotateX(0deg); }
+@keyframes btHeroRise {
+  from { opacity: 0; transform: perspective(900px) translateY(24px) rotateX(9deg); }
+  to   { opacity: 1; transform: perspective(900px) translateY(0) rotateX(0); }
+}
+.bt-depth .page-hero .crumbs { animation: btHeroRise .7s var(--ease) backwards; }
+.bt-depth .page-hero .eyebrow { animation: btHeroRise .7s .07s var(--ease) backwards; }
+.bt-depth .page-hero h1 { animation: btHeroRise .7s .14s var(--ease) backwards; }
+.bt-depth .page-hero .lead { animation: btHeroRise .7s .21s var(--ease) backwards; }
+.bt-depth .page-hero .hero-actions { animation: btHeroRise .7s .3s var(--ease) backwards; }
+
+/* ---- Collage (sign boards): shelf perspective on hover ---- */
+.bt-depth .collage { perspective: 1000px; }
+.bt-depth .collage > div:hover { transform: translateY(-6px) scale(1.02) rotateX(2.5deg); }
+
+/* ---- FAQ: answers hinge open toward the viewer ---- */
+.bt-depth .faq { perspective: 1200px; }
+.bt-depth .faq details { transition: box-shadow .3s var(--ease), border-color .3s var(--ease), transform .35s var(--ease); }
+.bt-depth .faq details[open] { transform: translateZ(16px); }
+
+/* ---- Quote page contact chips ---- */
+.bt-depth .contact-list li .ic { box-shadow: 0 6px 14px -8px rgba(22,19,15,.3); }
+.bt-depth .contact-list li:hover .ic { transform: translateY(-3px) scale(1.05) rotate(-6deg); }
+
+/* ---- Footer: columns rise from depth as the footer scrolls in ---- */
+.bt-depth .site-footer::before { transform: translateY(calc(var(--pp, 0) * 30px)); }
+.bt-depth .site-footer .footer-grid { perspective: 1100px; }
+.bt-depth .footer-grid > div {
+  opacity: 0; transform: rotateX(10deg) translateY(26px); transform-origin: 50% 0;
+  transition: opacity .7s var(--ease), transform .7s var(--ease);
+}
+.bt-depth .footer-grid > div:nth-child(2) { transition-delay: .08s; }
+.bt-depth .footer-grid > div:nth-child(3) { transition-delay: .16s; }
+.bt-depth .footer-grid > div:nth-child(4) { transition-delay: .24s; }
+.bt-depth .site-footer.d3d-in .footer-grid > div { opacity: 1; transform: none; }
+.bt-depth .socials a:hover { transform: translateY(-5px) rotate(-6deg) scale(1.08); box-shadow: 0 14px 24px -10px rgba(59,91,219,.5); }
+
+/* ---- Touch / coarse pointers: keep static depth, drop hover-only effects ---- */
+@media (hover: none), (pointer: coarse) {
+  .bt-glare::after { display: none; }
+  .bt-depth .cta-band { transform: none; }
+}
+
+/* ---- Reduced motion: calm, flat fallback for every depth effect ---- */
+@media (prefers-reduced-motion: reduce) {
+  .bt-depth .footer-grid > div { opacity: 1 !important; transform: none !important; }
+  .bt-depth .page-hero .crumbs, .bt-depth .page-hero .eyebrow, .bt-depth .page-hero h1,
+  .bt-depth .page-hero .lead, .bt-depth .page-hero .hero-actions { animation: none !important; opacity: 1; }
+  .bt-depth .cta-band, .bt-depth .quote:hover, .bt-depth .step:hover,
+  .bt-depth .icon-card:hover .ic, .bt-depth .icon-card:hover h3, .bt-depth .icon-card:hover p,
+  .bt-depth .step:hover .num, .bt-depth .faq details[open],
+  .bt-depth .page-hero .hero-visual.reveal.in { transform: none !important; }
+  .bt-depth .sec-head .eyebrow, .bt-depth .sec-head h2, .bt-depth .sec-head .lead,
+  .bt-depth .site-footer::before, .bt-depth .cta-band::after { transform: none !important; }
+  .bt-glare::after { display: none; }
+}
+
+/* ---- Reusable scroll-driven particle-morph section (js/morph-section.js) ----
+   A bounded scrolly block: the .morph-pin (canvas + vignette) stays stuck to
+   the viewport while the .morph-chapter blocks scroll past. Own dark ground
+   so it reads over the site-wide museum backdrop. */
+.morph-scene { position: relative; background: #05060d; }
+.morph-stage { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.morph-pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.morph-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* readability veil so chapter copy sits cleanly over the particle field */
+.morph-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(125% 95% at 50% 50%, transparent 52%, rgba(5,6,13,.62) 100%),
+    linear-gradient(90deg, rgba(5,6,13,.4), transparent 26%, transparent 74%, rgba(5,6,13,.4)),
+    linear-gradient(180deg, rgba(5,6,13,.85), transparent 12%, transparent 88%, rgba(5,6,13,.85));
+}
+.morph-chapter {
+  position: relative; z-index: 2; min-height: 100vh; min-height: 100svh;
+  display: grid; align-content: center;
+  padding: 5rem clamp(1.5rem, 7vw, 8rem);
+}
+.morph-chapter.right { justify-items: end; text-align: right; }
+.morph-chapter.center { justify-items: center; text-align: center; }
+.morph-chapter .inner {
+  max-width: 32rem; color: #fff;
+  opacity: .1; transform: translateY(30px) scale(.98);
+  transition: opacity .7s var(--ease), transform .7s var(--ease);
+  will-change: opacity, transform;
+}
+.morph-chapter.active .inner { opacity: 1; transform: none; }
+.morph-chapter .eyebrow {
+  color: #ffd9a8; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.18);
+}
+.morph-chapter h2 {
+  font-family: var(--ff-head); font-weight: 800; letter-spacing: -.03em; line-height: 1.05;
+  font-size: clamp(1.9rem, 4.6vw, 3.7rem); margin: .7rem 0 0; color: #fff;
+  text-shadow: 0 12px 46px rgba(0,0,0,.7);
+}
+.morph-chapter p {
+  color: rgba(224,231,255,.82); font-size: clamp(.98rem, 1.5vw, 1.16rem);
+  line-height: 1.7; margin: 1rem 0 0;
+}
+.morph-chapter .morph-hint {
+  display: inline-block; margin-top: 1.5rem; font-family: var(--ff-head); font-weight: 600;
+  font-size: .88rem; color: rgba(224,231,255,.7); letter-spacing: .04em;
+  animation: expHintBob 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .morph-chapter .inner { opacity: 1; transform: none; }
+  .morph-chapter .morph-hint { animation: none; }
+}
+
+/* =========================================================
+   LED POWER-ON (js/install-3d.js)
+   Scroll-lit product grids: each card flies in from depth as
+   a dark, unpowered sign board and flickers to life like an
+   LED tube as it locks into the grid.
+   ========================================================= */
+.bt-3d-grid { perspective: 1300px; }
+
+/* A card mid-arrival: driven per-frame by inline styles, so the CSS hover
+   transitions must stand down; it also can't be hovered or clicked while
+   unpowered. Once it lights up, inline styles are cleared and normal life
+   (hover tilt / glare / zoom) resumes. */
+.bt-3d-grid .card.bt-arriving {
+  transition: none !important;
+  pointer-events: none;
+  position: relative;
+  z-index: 3;
+  will-change: transform, opacity, filter;
+}
+/* Neutralise transforms for one frame so JS can read true layout offsets. */
+.bt-3d-grid.bt-measuring .card { transform: none !important; }

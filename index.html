@@ -29,6 +29,7 @@
         <li><a href="vinyl-printing.html">Vinyl Printing</a></li>
         <li><a href="sign-boards.html">Sign Boards</a></li>
         <li><a href="gallery.html">Gallery</a></li>
+        <li><a href="experience.html">Experience</a></li>
       </ul>
       <div class="nav-cta">
         <button class="theme-toggle" id="themeToggle" aria-label="Toggle light and dark theme" title="Toggle theme"><svg class="moon" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><svg class="sun" width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
@@ -43,6 +44,9 @@
 <section class="bt-cine" data-metric="1200" aria-label="Brand Tusker — signage, printing and branding">
   <div class="film-grain" aria-hidden="true"></div>
   <div class="bg-grid-theme" aria-hidden="true"></div>
+  <canvas id="hero3d" aria-hidden="true"></canvas>
+  <!-- Interactive 3D robot (Spline scene from the 21st.dev "splite" component) — first screen only, fades on scroll -->
+  <spline-viewer class="spline-first" url="https://prod.spline.design/kZDDjO5HuC9GJUM2/scene.splinecode" loading-anim-type="none" aria-hidden="true"></spline-viewer>
 
   <!-- Intro: who we are / what we do (primary H1 for SEO) -->
   <div class="hero-text-wrapper">
@@ -158,7 +162,7 @@
       <h2>Everything your brand needs, under one tusk</h2>
       <p class="lead">Twelve product categories engineered for visibility, durability and impact. Tap any product for a tailored quote — starting prices shown below.</p>
     </div>
-    <div class="grid cols-4">
+    <div class="grid cols-4" data-bt-3d>
       <!-- 12 products — click to get a quote (service pre-filled) -->
       <a class="card reveal" href="quote.html"><div class="thumb"><img src="assets/flyers.jpg" alt="Flyers" loading="lazy"></div><div class="body"><h3>Flyers</h3><p>Crisp, high-impact print handouts.</p><div class="price">From ₹1.50 <small>/ pc</small></div><span class="quote-link">Get a Quote <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></a>
       <a class="card reveal" href="quote.html"><div class="thumb"><img src="assets/clip-on.jpg" alt="Clip On displays" loading="lazy"></div><div class="body"><h3>Clip On</h3><p>Sleek snap-frame displays.</p><div class="price">From ₹850 <small>/ unit</small></div><span class="quote-link">Get a Quote <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></a>
@@ -337,8 +341,15 @@
 
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script type="module" src="https://unpkg.com/@splinetool/viewer@1.9.96/build/spline-viewer.js"></script>
 <script src="js/cinematic-hero.js"></script>
+<script type="module" src="js/hero3d.js"></script>
+<script type="module" src="js/products-3d.js"></script>
+<script type="module" src="js/museum-3d.js"></script>
+<script src="js/scroll-3d.js"></script>
 <script src="js/main.js"></script>
+<script src="js/depth-3d.js"></script>
+<script src="js/install-3d.js"></script>
 <script src="js/cursor-fx.js"></script>
 </body>
 </html>

@@ -128,6 +128,24 @@
     }
   };
 
+  /* Keep an open mega panel inside the viewport: centre it on its trigger when
+     there's room, otherwise slide it in so neither edge overflows. Driven via
+     the --mega-shift CSS var the panel's transform reads. No-op in the mobile
+     drawer, where the panel is a static full-width accordion. */
+  function positionMega(li, panel) {
+    if (window.innerWidth <= 940) { panel.style.removeProperty("--mega-shift"); return; }
+    var margin = 12;
+    var vw = document.documentElement.clientWidth;
+    var w = panel.offsetWidth;                       // capped by CSS to <= vw-24
+    var liRect = li.getBoundingClientRect();
+    var anchorX = liRect.left + liRect.width / 2;     // panel's pre-transform centre
+    var desiredLeft = anchorX - w / 2;               // where translateX(-50%) puts it
+    var clampedLeft = Math.max(margin, Math.min(desiredLeft, vw - margin - w));
+    panel.style.setProperty("--mega-shift", (clampedLeft - anchorX).toFixed(1) + "px");
+  }
+
+  var megaPairs = [];
+
   document.querySelectorAll(".nav-links > li").forEach(function (li) {
     var link = li.querySelector("a");
     if (!link) return;
@@ -174,17 +192,28 @@
       '<a class="mega-foot" href="' + key + '">View all ' + cfg.eyebrow +
       ' <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>';
     li.appendChild(panel);
+    megaPairs.push([li, panel]);
+
+    // Re-clamp just before the panel becomes visible (hover, keyboard focus, click)
+    li.addEventListener("mouseenter", function () { positionMega(li, panel); });
+    li.addEventListener("focusin", function () { positionMega(li, panel); });
 
     caret.addEventListener("click", function (e) {
       e.preventDefault();
       e.stopPropagation();
       var open = li.classList.toggle("open");
       caret.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) { positionMega(li, panel); }
       // in desktop popover mode, only one menu open at a time
       document.querySelectorAll(".has-mega.open").forEach(function (other) {
         if (other !== li) { other.classList.remove("open"); }
       });
     });
+  });
+
+  // Keep any visible panel correctly clamped as the viewport resizes.
+  window.addEventListener("resize", function () {
+    megaPairs.forEach(function (p) { positionMega(p[0], p[1]); });
   });
 
   /* ---------- Cursor-following 3D tilt on the service icons ---------- */
@@ -206,6 +235,27 @@
       item.addEventListener("pointerleave", function () {
         ic.style.removeProperty("--rx");
         ic.style.removeProperty("--ry");
+      });
+    });
+
+    /* ---------- 3D pointer-tilt on the Products & Services cards ---------- */
+    // Each card leans toward the pointer (--rx / --ry) and a soft light glare
+    // tracks the cursor (--mx / --my); read by the :hover rules in CSS.
+    document.querySelectorAll("#products .card").forEach(function (card) {
+      card.addEventListener("pointermove", function (e) {
+        var r = card.getBoundingClientRect();
+        var px = (e.clientX - r.left) / r.width;   // 0 … 1
+        var py = (e.clientY - r.top) / r.height;
+        card.style.setProperty("--ry", ((px - 0.5) * 12).toFixed(2) + "deg");
+        card.style.setProperty("--rx", (-(py - 0.5) * 12).toFixed(2) + "deg");
+        card.style.setProperty("--mx", (px * 100).toFixed(1) + "%");
+        card.style.setProperty("--my", (py * 100).toFixed(1) + "%");
+      });
+      card.addEventListener("pointerleave", function () {
+        card.style.removeProperty("--rx");
+        card.style.removeProperty("--ry");
+        card.style.removeProperty("--mx");
+        card.style.removeProperty("--my");
       });
     });
   }

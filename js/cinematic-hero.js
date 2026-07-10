@@ -86,6 +86,8 @@
 
     scrollTl
       .to([".hero-text-wrapper", ".bg-grid-theme"], { scale: 1.15, filter: "blur(20px)", opacity: 0.2, ease: "power2.inOut", duration: 2 }, 0)
+      // 3D sign boards + Spline robot recede with the intro text (opacity only — cheap)
+      .to(["#hero3d", ".spline-first"], { opacity: 0.15, ease: "power2.inOut", duration: 2 }, 0)
       .to(".main-card", { y: 0, ease: "power3.inOut", duration: 2 }, 0)
       .to(".main-card", { width: "100%", height: "100%", borderRadius: "0px", ease: "power3.inOut", duration: 1.5 })
       .fromTo(".mockup-scroll-wrapper",

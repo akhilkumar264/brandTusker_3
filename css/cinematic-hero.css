@@ -40,6 +40,19 @@
   mask-image: radial-gradient(ellipse at center, black 0%, transparent 70%);
 }
 
+/* ---------- Interactive 3D robot (Spline) — first screen ----------
+   Sits above the grid/canvas backdrop and below the taglines; the text
+   wrapper lets pointer events through so the robot can track the cursor. */
+.bt-cine spline-viewer.spline-first {
+  position: absolute; inset: 0; z-index: 5;
+  width: 100%; height: 100%;
+  display: block;
+}
+/* Heavy WebGL scene: skip it on touch devices and for reduced motion */
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  .bt-cine spline-viewer.spline-first { display: none; }
+}
+
 /* ---------- Skeuomorphic text materials ---------- */
 .bt-cine .text-3d-matte {
   color: var(--ink);
@@ -57,6 +70,36 @@
   filter:
     drop-shadow(0px 10px 20px color-mix(in srgb, var(--brand) 22%, transparent))
     drop-shadow(0px 2px 4px color-mix(in srgb, var(--ink) 10%, transparent));
+}
+
+/* Light theme: the Spline robot behind the taglines is glossy black, and the
+   light-theme headings are near-black too — give the text a soft paper halo
+   so it stays readable wherever the robot passes behind it. (Dark theme needs
+   nothing: its ink is light and already reads against the robot.) */
+:root[data-theme="light"] .bt-cine .text-3d-matte {
+  text-shadow:
+    0 0 10px var(--paper), 0 0 22px var(--paper),
+    0 0 40px var(--paper), 0 0 64px var(--paper),
+    0 10px 30px color-mix(in srgb, var(--ink) 20%, transparent);
+}
+/* The gradient uses background-clip:text, and Chrome paints filter
+   drop-shadows of such elements as a box — so in light theme this heading
+   falls back to solid ink with the same text-shadow halo instead. */
+:root[data-theme="light"] .bt-cine .text-silver-matte {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: var(--ink);
+  filter: none;
+  text-shadow:
+    0 0 10px var(--paper), 0 0 22px var(--paper),
+    0 0 40px var(--paper), 0 0 64px var(--paper),
+    0 10px 30px color-mix(in srgb, var(--brand) 25%, transparent);
+}
+:root[data-theme="light"] .bt-cine .hero-intro {
+  color: var(--ink);
+  text-shadow:
+    0 0 4px var(--paper), 0 0 8px var(--paper), 0 0 14px var(--paper),
+    0 0 22px var(--paper), 0 0 34px var(--paper), 0 1px 2px var(--paper);
 }
 
 /* Inside the dark card: hardcoded silver on navy */
@@ -149,6 +192,7 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; width: 100vw; padding: 0 1rem;
   will-change: transform; transform-style: preserve-3d;
+  pointer-events: none; /* nothing clickable here — lets the Spline robot track the cursor */
 }
 .bt-cine .hero-eyebrow { margin-bottom: 1.4rem; }
 .bt-cine .hero-intro {
